@@ -8,6 +8,7 @@ import { eng } from '../format.js';
 import { Instr, hold, grab } from './Bench.jsx';
 import { modelOf } from '../engine/bench.js';
 
+import { finger, tapped } from '../device.js';
 import { M, mat, G, V, Terminal, ResistorBody } from './parts.jsx';
 function Soldered({ s }) {
   const a = AOP_TERMS[s.a], b = AOP_TERMS[s.b], p = [(a.x + b.x) / 2, 0.28, (a.z + b.z) / 2];
@@ -18,12 +19,12 @@ function Pot({ m, id, p }) {
   const get = () => useStore.getState().S.pots?.[m]?.[id] ?? 0.5, set = v => useStore.getState().setPot(m, id, v);
   const turn = e => { e.stopPropagation(); hold(); set(get() - Math.sign(e.deltaY) * 0.01); };
   const down = e => { // glisser vers la droite ou vers le haut fait tourner ; le réglage précis s'ouvre en même temps
-    if (e.button) return; e.stopPropagation(); grab(); useStore.setState({ pot: { m, id }, hover: null }); const x0 = e.nativeEvent.clientX, y0 = e.nativeEvent.clientY, v0 = get();
+    if (e.button || finger()) return; e.stopPropagation(); grab(); useStore.setState({ pot: { m, id }, hover: null }); const x0 = e.nativeEvent.clientX, y0 = e.nativeEvent.clientY, v0 = get();
     const mv = q => { const d = q.clientX - x0 + y0 - q.clientY; if (Math.abs(d) > 2) set(v0 + d / 220); }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   };
-  const tip = e => useStore.setState({ hover: { id: m + id, text: `Potentiomètre ${p.t} : A–curseur ${eng(p.v * x, 'Ω')}. Glisse pour tourner, clique pour régler précisément.`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } });
-  return <group position={[p.x, TOP, p.z]} onWheel={turn} onPointerDown={down} onClick={e => e.stopPropagation()} onPointerOver={() => { document.body.style.cursor = 'grab'; }} onPointerMove={tip} onPointerOut={() => { document.body.style.cursor = ''; useStore.setState({ hover: null }); }}><mesh material={mat.blue} position-y={0.4} castShadow><boxGeometry args={[1.7, 0.8, 1.7]} /></mesh><mesh material={mat.blue} position-y={1.05} castShadow><cylinderGeometry args={[0.55, 0.66, 0.6, 24]} /></mesh>{[1.42, 1.56, 1.7].map(y => <mesh key={y} material={mat.blue} position-y={y}><cylinderGeometry args={[0.46, 0.46, 0.08, 24]} /></mesh>)}
+  const tip = e => !finger() && useStore.setState({ hover: { id: m + id, text: `Potentiomètre ${p.t} : A–curseur ${eng(p.v * x, 'Ω')}. Glisse pour tourner, clique pour régler précisément.`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } });
+  return <group position={[p.x, TOP, p.z]} onWheel={turn} onPointerDown={down} onClick={e => { e.stopPropagation(); if (finger() && tapped(e)) useStore.setState({ pot: { m, id }, hover: null }); }} onPointerOver={() => { document.body.style.cursor = 'grab'; }} onPointerMove={tip} onPointerOut={() => { document.body.style.cursor = ''; useStore.setState({ hover: null }); }}><mesh material={mat.blue} position-y={0.4} castShadow><boxGeometry args={[1.7, 0.8, 1.7]} /></mesh><mesh material={mat.blue} position-y={1.05} castShadow><cylinderGeometry args={[0.55, 0.66, 0.6, 24]} /></mesh>{[1.42, 1.56, 1.7].map(y => <mesh key={y} material={mat.blue} position-y={y}><cylinderGeometry args={[0.46, 0.46, 0.08, 24]} /></mesh>)}
     <group position-y={2.05} rotation-y={-(x - 0.5) * 4.7}><mesh material={mat.white}><cylinderGeometry args={[0.24, 0.24, 1, 16]} /></mesh><mesh material={mat.black} position={[0, 0.51, 0]}><boxGeometry args={[0.07, 0.03, 0.44]} /></mesh></group></group>;
 }
 const Dec = ({ p }) => <mesh geometry={G.hdr} material={mat.black} position={[p[0], TOP + HDR_H / 2, p[1]]} castShadow />;

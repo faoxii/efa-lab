@@ -5,7 +5,7 @@ import { useStore, label } from '../state.js';
 import { term, isAop, PITCH, SHELF_Z, termPose, INSTR, cable, endsOf } from '../layout.js';
 import { ResistorBody, mat } from './parts.jsx';
 import { grab } from './Bench.jsx';
-import { tapped } from '../device.js';
+import { finger, sliding, tapped } from '../device.js';
 import { eng } from '../format.js';
 export const pointer = new THREE.Vector3();
 
@@ -46,8 +46,8 @@ const probeGeo = new THREE.LatheGeometry(LV([[0, 0.7], [0.16, 0.7], [0.2, 1.2], 
 const bncGeo = new THREE.LatheGeometry([[0, -0.75], [0.9, -0.75], [0.94, -0.7], [0.94, 0.25], [0.8, 0.35], [0.5, 0.5], [0.5, 0.95], [0, 0.95]].map(p => new THREE.Vector2(...p)), 32), bootGeo = new THREE.CylinderGeometry(0.24, 0.44, 1.2, 20).translate(0, 1.5, 0), knurl = new THREE.TorusGeometry(0.94, 0.045, 6, 32).rotateX(Math.PI / 2);
 // Attraper une fiche et la glisser vers une autre prise ; un simple clic laisse la main à la borne dessous
 const pull = (id, end) => e => {
-  const st = useStore.getState(); if (e.button || st.pending || st.move) return; grab(); const x = e.nativeEvent.clientX, y = e.nativeEvent.clientY;
-  const mv = q => { if (!useStore.getState().move && Math.hypot(q.clientX - x, q.clientY - y) > (q.pointerType === 'touch' ? 14 : 6)) { useStore.getState().startMove(id, end); useStore.setState({ move: { id, end, drag: true } }); } };
+  const st = useStore.getState(); if (e.button || finger() || st.pending || st.move) return; grab(); const x = e.nativeEvent.clientX, y = e.nativeEvent.clientY;
+  const mv = q => { if (!useStore.getState().move && Math.hypot(q.clientX - x, q.clientY - y) > 6) { useStore.getState().startMove(id, end); useStore.setState({ move: { id, end, drag: true } }); } };
   const up = q => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); const s = useStore.getState(), h = s.hover?.id; if (!s.move?.drag) return; if (q.type === 'pointerup' && h && !h.startsWith('w:') && h.includes(':') && term(h)) s.drop(h); else useStore.setState({ move: null }); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 };
@@ -74,7 +74,7 @@ function Link({ l, a, b, c, seed }) {
   const id = 'w:' + l.id, sel = useStore(s => s.sel?.id === l.id), hov = useStore(s => s.hover?.id === id) || sel, glow = sel ? '#ff9a1f' : hov ? '#ffffff' : '#000';
   const name = l.kind === 'wire' ? ct.name || 'Fil' : l.kind === 'R' ? 'Résistance ' + eng(l.value, 'Ω') : 'Condensateur ' + eng(l.value, 'F');
   const ev = {
-    onPointerOver: e => { if (useStore.getState().pending || useStore.getState().move) return; e.stopPropagation(); document.body.style.cursor = 'pointer'; useStore.setState({ hover: { id, text: `${name} : ${label(l.a)} → ${label(l.b)}${l.c ? ' et ' + label(l.c) : ''}. Clic : retirer, déplacer, modifier. ${comp ? '' : 'Tu peux aussi attraper une fiche.'}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }); },
+    onPointerOver: e => { if (sliding() || useStore.getState().pending || useStore.getState().move) return; e.stopPropagation(); document.body.style.cursor = 'pointer'; useStore.setState({ hover: { id, text: `${name} : ${label(l.a)} → ${label(l.b)}${l.c ? ' et ' + label(l.c) : ''}. Clic : retirer, déplacer, modifier. ${comp ? '' : 'Tu peux aussi attraper une fiche.'}`, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }); },
     onPointerOut: () => { document.body.style.cursor = ''; if (useStore.getState().hover?.id === id) useStore.setState({ hover: null }); },
     onClick: e => { if (useStore.getState().pending || useStore.getState().move || !tapped(e)) return; e.stopPropagation(); document.body.style.cursor = ''; useStore.setState({ hover: null, sel: { id: l.id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }); },
   };

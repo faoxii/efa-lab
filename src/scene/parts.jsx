@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { useStore, label } from '../state.js';
 import { HDR_H, PITCH, POST, fits } from '../layout.js';
-import { tapped } from '../device.js';
+import { sliding, tapped } from '../device.js';
 import { bands } from '../format.js';
 
 export const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
@@ -15,7 +15,7 @@ export const V = Math.PI / 2;
 export function Terminal({ id, t, y0, flush }) {
   const hov = useStore(s => s.hover?.id === id), from = useStore(s => s.pending === id), fit = useStore(s => fits(s, id));
   const ev = {
-    onPointerOver: e => { e.stopPropagation(); document.body.style.cursor = 'pointer'; useStore.setState({ hover: { id, text: label(id), x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }); },
+    onPointerOver: e => { e.stopPropagation(); if (sliding()) return; document.body.style.cursor = 'pointer'; useStore.setState({ hover: { id, text: label(id), x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }); },
     onPointerOut: () => { document.body.style.cursor = ''; if (useStore.getState().hover?.id === id) useStore.setState({ hover: null }); },
     onClick: e => { e.stopPropagation(); if (tapped(e)) useStore.getState().pick(id); },
   };

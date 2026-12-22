@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import { useStore } from '../state.js';
 import { INSTR, K, SC, LEAN, SHELF_Z, placements, isAop } from '../layout.js';
-import { SMALL, tapped } from '../device.js';
+import { SMALL, finger, tapped } from '../device.js';
 import { FACES, render, press, hit } from '../faces/index.js';
 import { M, mat, cm, V, Terminal } from './parts.jsx';
 
@@ -28,15 +28,15 @@ function FacePanel({ m }) {
   useEffect(() => { dirty.current = true; /* canvas neuf : à dessiner, même si rien n'a changé */ const un = useStore.subscribe((a, b) => { if (a.S !== b.S || (a.res !== b.res && (m === 'scope' || (m === 'psu' && a.res?.psu !== b.res?.psu) || (m === 'dmm' && ['dmm', 'dmmAc', 'ohm', 'dmmF'].some(k => a.res?.[k] !== b.res?.[k])))) || a.sui !== b.sui || a.gui !== b.gui || a.cursors !== b.cursors) dirty.current = true; }); return () => { un(); t.dispose(); face.dispose(); }; }, [t, face, m]);
   useFrame(() => { if (!dirty.current) return; dirty.current = false; hots.current = render(c, m, useStore.getState(), down.current); const k = hots.current.filter(h => h.k === 'knob'); for (const h of k) ang.current[h.id] = h.a; if (!knobs.length) setKnobs(k); t.needsUpdate = true; }); // texture canvas : mutation voulue
   const mm = e => { const q = root.current.worldToLocal(e.point.clone()); return [q.x / K + I.fw / 2, I.fh / 2 - q.y / K]; };
-  const start = (h, x, y, e) => { grab(); press(m, hots.current, x, y, e.nativeEvent, { get: useStore.getState, onPress: id => { down.current = id; dirty.current = true; } }); };
-  const tip = (h, e) => { document.body.style.cursor = h?.k === 'btn' ? 'pointer' : h?.k === 'knob' ? 'grab' : ''; const cur = useStore.getState().hover; if (h?.tip) { if (cur?.id !== m + h.id) useStore.setState({ hover: { id: m + h.id, text: h.tip, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }); } else if (cur?.id?.startsWith(m)) useStore.setState({ hover: null }); };
+  const start = (h, x, y, e, tap) => { if (!tap) grab(); press(m, hots.current, x, y, e.nativeEvent, { tap, get: useStore.getState, onPress: id => { down.current = id; dirty.current = true; } }); };
+  const tip = (h, e) => { if (finger()) return; document.body.style.cursor = h?.k === 'btn' ? 'pointer' : h?.k === 'knob' ? 'grab' : ''; const cur = useStore.getState().hover; if (h?.tip) { if (cur?.id !== m + h.id) useStore.setState({ hover: { id: m + h.id, text: h.tip, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }); } else if (cur?.id?.startsWith(m)) useStore.setState({ hover: null }); };
   const out = () => { document.body.style.cursor = ''; if (useStore.getState().hover?.id?.startsWith(m)) useStore.setState({ hover: null }); };
-  const on = { I, knob: h => ({ onPointerDown: e => { e.stopPropagation(); start(h, h.cx + Math.max(-1, Math.min(1, (mm(e)[0] - h.cx) / h.r)) * h.r * 0.95, h.cy, e); }, onClick: e => e.stopPropagation(), onPointerMove: e => { e.stopPropagation(); tip(h, e); }, onPointerOut: out, onWheel: e => { e.stopPropagation(); hold(); FACES[m].turn(useStore.getState(), h.id, -Math.sign(e.deltaY) * (FACES[m].wheelDir?.(useStore.getState(), h.id) ?? 1)); } }) };
+  const on = { I, knob: h => { const go = (e, tap) => start(h, h.cx + Math.max(-1, Math.min(1, (mm(e)[0] - h.cx) / h.r)) * h.r * 0.95, h.cy, e, tap); return { onPointerDown: e => { if (finger()) return; e.stopPropagation(); go(e); }, onClick: e => { e.stopPropagation(); if (finger() && tapped(e)) go(e, true); }, onPointerMove: e => { e.stopPropagation(); tip(h, e); }, onPointerOut: out, onWheel: e => { e.stopPropagation(); hold(); FACES[m].turn(useStore.getState(), h.id, -Math.sign(e.deltaY) * (FACES[m].wheelDir?.(useStore.getState(), h.id) ?? 1)); } }; } };
   const wheel = e => { const st = useStore.getState(), h = hit(hots.current, ...mm(e)); if (m !== 'scope' || !h?.soft || st.sui.pop === null) return; e.stopPropagation(); hold(); FACES.scope.turn(st, 'entry', Math.sign(e.deltaY)); };
   const free = h => !h || (h.k === 'lcd' && !useStore.getState().cursors && useStore.getState().sui.pop === null);
   return <group ref={root}>
-    <mesh position-z={0.012} material={face} receiveShadow onWheel={wheel} onPointerDown={e => { const [x, y] = mm(e), h = hit(hots.current, x, y); if (free(h)) return; e.stopPropagation(); start(h, x, y, e); }} onPointerMove={e => { e.stopPropagation(); tip(hit(hots.current, ...mm(e)), e); }} onPointerOut={out}
-      onClick={e => { e.stopPropagation(); if (!tapped(e) || !free(hit(hots.current, ...mm(e)))) return; useStore.setState({ inst: m, selected: m, camCmd: { type: 'face', m, n: Math.random() } }); }}><planeGeometry args={[I.w, I.h]} /></mesh>
+    <mesh position-z={0.012} material={face} receiveShadow onWheel={wheel} onPointerDown={e => { if (finger()) return; const [x, y] = mm(e), h = hit(hots.current, x, y); if (free(h)) return; e.stopPropagation(); start(h, x, y, e); }} onPointerMove={e => { e.stopPropagation(); tip(hit(hots.current, ...mm(e)), e); }} onPointerOut={out}
+      onClick={e => { e.stopPropagation(); if (!tapped(e)) return; const [x, y] = mm(e), h = hit(hots.current, x, y); if (!free(h)) { if (finger()) start(h, x, y, e, true); return; } useStore.setState({ inst: m, selected: m, camCmd: { type: 'face', m, n: Math.random() } }); }}><planeGeometry args={[I.w, I.h]} /></mesh>
     {knobs.map(h => <Knob key={h.id} h={h} ang={ang} on={on} />)}</group>;
 }
 function Tee({ t }) { // T BNC : un embout sur la sortie, deux départs

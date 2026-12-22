@@ -52,4 +52,4 @@ npm run dev
 
 ## Téléphone
 
-Trois onglets : Banc, Leçon, Mesures. Sur le banc, un doigt déplace la vue, deux doigts zooment et tournent ; les boutons du haut cadrent la maquette ou un appareil, même au milieu d'un câble.
+Trois onglets : Banc, Leçon, Mesures. Sur le banc, un doigt déplace la vue, deux doigts zooment et tournent. Glisser ne règle rien : il faut toucher un potentiomètre, un bouton ou un câble pour agir dessus ; les boutons du haut cadrent la maquette ou un appareil, même au milieu d'un câble.

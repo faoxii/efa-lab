@@ -249,3 +249,4 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media (max-width:900px) and (orientation:portrait){.turn{display:block;color:#fff;text-align:center;margin:12px 0 0}}
 @media (max-height:500px){.brand{display:none}.views{top:6px;right:220px}.hint{top:50px;width:auto}.tip{top:50px!important}.lcard{height:46px}.lcard .lic{width:32px;height:32px}.tools,.addmod{bottom:68px}.toast{bottom:80px}.potcard{top:50px}:root{--bar:calc(40px + env(safe-area-inset-bottom))}}
 @media (max-width:900px),(max-height:500px){.esc{display:none}}
+@media (max-width:900px),(max-height:500px){.potcard .lnk{min-width:44px;min-height:40px;margin:-8px -10px -8px 0;font-size:20px}}
