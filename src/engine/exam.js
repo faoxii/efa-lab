@@ -55,7 +55,7 @@ export const makePanne = (n, level) => once(`panne${n}/${level}`, () => {
 });
 
 // ------------------------------------------------------------------ CTP BLANC
-const near = (a, q, v) => isFinite(v) && Math.abs(v - a) <= Math.max(Math.abs(a) * (q.tol || 0), q.abs || 0);
+const near = (a, q, v, k = 1) => isFinite(v) && Math.abs(v - a) <= k * Math.max(Math.abs(a) * (q.tol || 0), q.abs || 0);
 const seedS = (n, ref) => ({ ...merge(defaults(), ref), real: { on: true, tol: 0.05, seed: n } });
 const gain = r => r.meas.ch2.vpp / r.meas.ch1.vpp;
 const fcOf = p => { const m = Math.max(...p.map(q => q.g)) - 3.01; for (let i = p.length - 1; i > 0; i--) if (p[i].g < m && p[i - 1].g >= m) return p[i - 1].f * (p[i].f / p[i - 1].f) ** ((m - p[i - 1].g) / (p[i].g - p[i - 1].g)); return NaN; };
@@ -90,7 +90,7 @@ const EXOS = {
     return { ch: 1, icon: '◇', title: 'Pont de Wheatstone', modules: ['psu', 'bal', 'dmm'], wire: 2, ref: {}, dmm: true, links: [A('psu:ap', 'bal:vcc'), A('psu:am', 'bal:gnd'), A('dmm:v', 'bal:s1'), A('dmm:com', 'bal:s2')],
       steps: [`Alimente la cellule de pesée sous <b>${V} V</b>.`, 'Mesure la tension d\'une borne de mesure par rapport au 0 V, puis la tension différentielle sc, sans charge.', 'Ajoute des rondelles (onglet Câblage) et détermine la sensibilité.', 'Termine avec le multimètre branché sur sc : HI sur la borne verte, LO sur la blanche.'],
       theory: String.raw`$$s_c = V_{cc}\,\frac{\Delta R}{R_0} \qquad v_{w1} \approx v_{w2} \approx \frac{V_{cc}}{2}$$ La sensibilité se calcule sur la <b>variation</b> de sc, sans la tension de décalage. L'amplification cherchée vaut $\Delta V_{out} / (15 \times \text{sensibilité})$.`,
-      qs: [{ q: 'Composante continue sur une borne de mesure ?', u: 'V', a: V / 2, tol: 0.02, pts: 1 }, { q: 'Tension de décalage sc à vide ?', u: 'mV', a: 0.1192 * V, tol: 0.04, pts: 1 }, { q: 'Sensibilité, par rondelle ?', u: 'µV', a: w * 1e6, tol: 0.06, pts: 1.5 }, { q: `Amplification nécessaire pour que 15 rondelles fassent varier la sortie de ${out} V ?`, u: '', a: out / (15 * w), tol: 0.08, pts: 1.5 }] };
+      qs: [{ q: 'Composante continue sur une borne de mesure ?', u: 'V', a: V / 2, tol: 0.02, pts: 1 }, { q: 'Tension de décalage sc à vide ?', u: 'mV', a: 0.1192 * V, tol: 0.04, pts: 1 }, { q: 'Sensibilité, par rondelle ?', u: 'µV', a: w * 1e6, tol: 0.1, pts: 1.5 }, { q: `Amplification nécessaire pour que 15 rondelles fassent varier la sortie de ${out} V ?`, u: '', a: out / (15 * w), tol: 0.12, pts: 1.5 }] };
   },
   pb1(n) {
     const [R1, R2, C] = until(i => [pickOf(n, 'a' + i, [2200, 3300, 4700, 6800]), pickOf(n, 'b' + i, [3300, 4700, 6800, 10e3, 15e3]), pickOf(n, 'c' + i, [22e-9, 47e-9, 68e-9, 100e-9, 220e-9])], ([a, b, c]) => b > a && 1 / (2 * Math.PI * b * c) > 150 && 1 / (2 * Math.PI * b * c) < 2500), f0 = 1 / (2 * Math.PI * R2 * C);
@@ -166,7 +166,7 @@ export function gradeExo(E, bench) {
     const c = curve(ctx, E.f0 / 100, E.f0 * 100), good = B.points.filter(p => Math.abs(p.g - at(c, p.f)) < 1.2), lo = good.some(p => p.f < E.f0 / 3), hi = good.some(p => p.f > E.f0 * 3), k = Math.min(1, good.length / 8) * (lo && hi ? 1 : 0.5);
     items.push({ t: 'Diagramme de Bode', got: k * E.bode, max: E.bode, note: `${good.length} point${good.length > 1 ? 's' : ''} juste${good.length > 1 ? 's' : ''} sur ${B.points.length} relevé${B.points.length > 1 ? 's' : ''}${good.length && !(lo && hi) ? ', mais il en faut des deux côtés de la coupure, sur plus d\'une décade' : ''}.` });
   }
-  E.qs.forEach((q, i) => { let a = q.a; if (q.m) { try { a = q.m(ctx); } catch { a = NaN; } } const v = B.answers[i], ok = v !== undefined && near(a, q, v); items.push({ t: q.q, got: ok ? q.pts : 0, max: q.pts, given: v ?? null, want: isFinite(a) ? a : null, u: q.u }); });
+  E.qs.forEach((q, i) => { let a = q.a; if (q.m) { try { a = q.m(ctx); } catch { a = NaN; } } const v = B.answers[i], ok = v !== undefined && near(a, q, v), half = !ok && v !== undefined && near(a, q, v, 2) && (!a || v * a > 0); /* un peu à côté (moins de deux fois la marge) : la moitié des points */ items.push({ t: q.q, half, got: ok ? q.pts : half ? q.pts / 2 : 0, max: q.pts, given: v ?? null, want: isFinite(a) ? a : null, u: q.u }); });
   return { title: E.title, items, got: items.reduce((s, i) => s + i.got, 0), max: E.max, mine };
 }
 export const total = g => { const a = g.reduce((s, e) => s + e.got, 0), b = g.reduce((s, e) => s + e.max, 0); return Math.round(a / b * 200) / 10; };
