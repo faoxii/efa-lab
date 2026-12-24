@@ -14,7 +14,10 @@ npm install
 npm run dev
 ```
 
-`npm run build` produit un seul fichier, `dist/index.html`, qui s'ouvre par double-clic sans serveur.
+`npm run build` produit deux versions dans `dist/` :
+
+- `efa-lab.html` : un seul fichier, qui s'ouvre par double-clic sans serveur ;
+- `index.html` et `assets/` : la version du site. Un petit chargeur (`loader.js`) télécharge le code en morceaux et recommence ceux qui sont coupés en route.
 `npm test` vérifie le solveur et les réponses de toutes les leçons.
 
 ## Organisation
